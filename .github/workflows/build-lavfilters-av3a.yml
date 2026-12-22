@@ -30,6 +30,7 @@ jobs:
         uses: msys2/setup-msys2@v2
         with:
           msystem: MSYS
+          location: D:\msys64
           update: false
           install: >-
             make
@@ -69,7 +70,7 @@ jobs:
         shell: cmd
         run: |
           set MSYS2_PATH_TYPE=inherit
-          C:\msys64\msys2_shell.cmd -defterm -no-start -msys -here -c "cd build/LAVFilters && ./build_ffmpeg_msvc.sh x64 release"
+          D:\msys64\msys2_shell.cmd -defterm -no-start -msys -here -c "set -e; which nasm; nasm -v; cd build/LAVFilters && ./build_ffmpeg_msvc.sh x64 release && test -f ffmpeg/libavutil/avconfig.h && ls -la bin_x64/*.dll"
 
       - name: Build LAVFilters.sln (x64 Release)
         run: |
