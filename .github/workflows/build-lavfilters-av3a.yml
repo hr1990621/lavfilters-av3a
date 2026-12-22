@@ -30,7 +30,7 @@ jobs:
         uses: msys2/setup-msys2@v2
         with:
           msystem: MSYS
-          location: D:\msys64
+          path-type: inherit
           update: false
           install: >-
             make
@@ -67,10 +67,15 @@ jobs:
           python scripts/patch_lavfilters.py build/LAVFilters
 
       - name: Build FFmpeg (x64 Release, MSVC via MSYS2)
-        shell: cmd
+        shell: msys2 {0}
         run: |
-          set MSYS2_PATH_TYPE=inherit
-          D:\msys64\msys2_shell.cmd -defterm -no-start -msys -here -c "set -e; which nasm; nasm -v; cd build/LAVFilters && ./build_ffmpeg_msvc.sh x64 release && test -f ffmpeg/libavutil/avconfig.h && ls -la bin_x64/*.dll"
+          set -e
+          which nasm && nasm -v
+          which cl.exe
+          cd build/LAVFilters
+          ./build_ffmpeg_msvc.sh x64 release
+          test -f ffmpeg/libavutil/avconfig.h
+          ls -la bin_x64/*.dll
 
       - name: Build LAVFilters.sln (x64 Release)
         run: |
