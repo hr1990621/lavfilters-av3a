@@ -70,7 +70,10 @@ jobs:
           Copy-Item deps/MOLAN-AV3A/include/molan_av3a.h build/LAVFilters/thirdparty/64/include/ -Force
           Copy-Item deps/MOLAN-AV3A/build/Release/molan_av3a.lib build/LAVFilters/thirdparty/64/lib/ -Force
           Copy-Item deps/zlib/zlib.h build/LAVFilters/thirdparty/64/include/ -Force
-          Copy-Item deps/zlib/build/zconf.h build/LAVFilters/thirdparty/64/include/ -Force
+          (Get-Content deps/zlib/build/zconf.h -Raw) `
+            -replace '#ifdef HAVE_UNISTD_H', '#if defined(HAVE_UNISTD_H) && HAVE_UNISTD_H' `
+            -replace '#  define Z_HAVE_UNISTD_H', '/* Z_HAVE_UNISTD_H disabled on MSVC */' |
+            Set-Content build/LAVFilters/thirdparty/64/include/zconf.h -NoNewline
           Copy-Item deps/zlib/build/Release/zlibstatic.lib build/LAVFilters/thirdparty/64/lib/zlib.lib -Force
           Copy-Item deps/zlib/build/Release/zlibstatic.lib build/LAVFilters/thirdparty/64/lib/z.lib -Force
 
