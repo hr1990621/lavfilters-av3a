@@ -1,0 +1,95 @@
+name: Build LAVFilters with AV3A (MOLAN-AV3A)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-lavfilters-av3a.yml'
+      - 'ffmpeg-av3a/**'
+      - 'scripts/**'
+
+jobs:
+  build-x64:
+    name: Windows x64 Release (MSVC + MSYS2)
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout patch repository
+        uses: actions/checkout@v4
+
+      - name: Setup Visual Studio 2022 developer environment (x64)
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Setup MSYS2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MSYS
+          update: false
+          install: >-
+            make
+            diffutils
+            pkgconf
+            nasm
+            yasm
+
+      - name: Clone MOLAN-AV3A
+        run: |
+          git clone --depth 1 https://github.com/baiji6/MOLAN-AV3A.git deps/MOLAN-AV3A
+
+      - name: Build MOLAN-AV3A static library (x64 Release, /MD)
+        run: |
+          cmake -S deps/MOLAN-AV3A -B deps/MOLAN-AV3A/build `
+            -G "Visual Studio 17 2022" -A x64 `
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL
+          cmake --build deps/MOLAN-AV3A/build --config Release --target molan_av3a --parallel
+
+      - name: Clone LAVFilters and submodules
+        run: |
+          git clone --depth 1 --recursive --shallow-submodules https://github.com/Nevcairiel/LAVFilters.git build/LAVFilters
+
+      - name: Stage MOLAN-AV3A headers and lib into LAVFilters thirdparty/64
+        run: |
+          New-Item -ItemType Directory -Force -Path build/LAVFilters/thirdparty/64/include | Out-Null
+          New-Item -ItemType Directory -Force -Path build/LAVFilters/thirdparty/64/lib | Out-Null
+          Copy-Item deps/MOLAN-AV3A/include/molan_av3a.h build/LAVFilters/thirdparty/64/include/ -Force
+          Copy-Item deps/MOLAN-AV3A/build/Release/molan_av3a.lib build/LAVFilters/thirdparty/64/lib/ -Force
+
+      - name: Apply AV3A patches to FFmpeg and LAVFilters
+        run: |
+          python scripts/patch_ffmpeg.py build/LAVFilters/ffmpeg ffmpeg-av3a/libavcodec/libmolan_av3a.c
+          python scripts/patch_lavfilters.py build/LAVFilters
+
+      - name: Build FFmpeg (x64 Release, MSVC via MSYS2)
+        shell: cmd
+        run: |
+          set MSYS2_PATH_TYPE=inherit
+          C:\msys64\msys2_shell.cmd -defterm -no-start -msys -here -c "cd build/LAVFilters && ./build_ffmpeg_msvc.sh x64 release"
+
+      - name: Build LAVFilters.sln (x64 Release)
+        run: |
+          msbuild build/LAVFilters/LAVFilters.sln `
+            /p:Configuration=Release `
+            /p:Platform=x64 `
+            /m `
+            /v:minimal
+
+      - name: Collect output package
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/LAVFilters-x64-AV3A | Out-Null
+          Copy-Item build/LAVFilters/bin_x64/*.ax dist/LAVFilters-x64-AV3A/ -Force
+          Copy-Item build/LAVFilters/bin_x64/*.dll dist/LAVFilters-x64-AV3A/ -Force
+          Copy-Item register-lav-av3a.bat dist/LAVFilters-x64-AV3A/ -Force
+          Get-ChildItem dist/LAVFilters-x64-AV3A | Format-Table Name, Length -AutoSize
+
+      - name: Upload LAVFilters-x64-AV3A artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LAVFilters-x64-AV3A
+          path: dist/LAVFilters-x64-AV3A
+          retention-days: 30
