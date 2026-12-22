@@ -73,7 +73,7 @@ jobs:
           which nasm && nasm -v
           which cl.exe
           cd build/LAVFilters
-          ./build_ffmpeg_msvc.sh x64 release
+          ./build_ffmpeg_msvc.sh x64 release || (tail -n 60 ffmpeg/ffbuild/config.log; exit 1)
           test -f ffmpeg/libavutil/avconfig.h
           ls -la bin_x64/*.dll
 
