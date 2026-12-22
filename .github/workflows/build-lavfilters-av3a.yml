@@ -50,16 +50,29 @@ jobs:
             -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL
           cmake --build deps/MOLAN-AV3A/build --config Release --target molan_av3a --parallel
 
+      - name: Clone and build zlib static library (x64 Release, /MD)
+        run: |
+          git clone --depth 1 --branch v1.3.1 https://github.com/madler/zlib.git deps/zlib
+          cmake -S deps/zlib -B deps/zlib/build `
+            -G "Visual Studio 17 2022" -A x64 `
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL `
+            -DZLIB_BUILD_EXAMPLES=OFF
+          cmake --build deps/zlib/build --config Release --target zlibstatic --parallel
+
       - name: Clone LAVFilters and submodules
         run: |
           git clone --depth 1 --recursive --shallow-submodules https://github.com/Nevcairiel/LAVFilters.git build/LAVFilters
 
-      - name: Stage MOLAN-AV3A headers and lib into LAVFilters thirdparty/64
+      - name: Stage MOLAN-AV3A and zlib headers/libs into LAVFilters thirdparty/64
         run: |
           New-Item -ItemType Directory -Force -Path build/LAVFilters/thirdparty/64/include | Out-Null
           New-Item -ItemType Directory -Force -Path build/LAVFilters/thirdparty/64/lib | Out-Null
           Copy-Item deps/MOLAN-AV3A/include/molan_av3a.h build/LAVFilters/thirdparty/64/include/ -Force
           Copy-Item deps/MOLAN-AV3A/build/Release/molan_av3a.lib build/LAVFilters/thirdparty/64/lib/ -Force
+          Copy-Item deps/zlib/zlib.h build/LAVFilters/thirdparty/64/include/ -Force
+          Copy-Item deps/zlib/build/zconf.h build/LAVFilters/thirdparty/64/include/ -Force
+          Copy-Item deps/zlib/build/Release/zlibstatic.lib build/LAVFilters/thirdparty/64/lib/zlib.lib -Force
+          Copy-Item deps/zlib/build/Release/zlibstatic.lib build/LAVFilters/thirdparty/64/lib/z.lib -Force
 
       - name: Apply AV3A patches to FFmpeg and LAVFilters
         run: |

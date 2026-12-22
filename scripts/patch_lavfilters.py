@@ -73,20 +73,19 @@ def main() -> int:
         '  { 1, { AV_CODEC_ID_AV3A }, "av3a", "AVS3-P3 Audio Vivid" }, // CC_AV3A\n',
     )
 
-    # 4. build_ffmpeg_msvc.sh — enable av3a decoder, link molan_av3a.lib, and
-    #    disable zlib when no MSVC zlib.lib is present in thirdparty/64/lib.
+    # 4. build_ffmpeg_msvc.sh — enable av3a decoder and link molan_av3a.lib
     patch_once(
         lav_dir / "build_ffmpeg_msvc.sh",
         "molan_av3a.lib",
         '  EXTRA_LDFLAGS=""\n',
-        '  MOLAN_LIBDIR="$(cygpath -m "$(pwd)/../thirdparty/$archincdir/lib")"\n'
-        '  EXTRA_LDFLAGS="-LIBPATH:$MOLAN_LIBDIR molan_av3a.lib"\n',
+        '  THIRD_LIBDIR="$(cygpath -m "$(pwd)/../thirdparty/$archincdir/lib")"\n'
+        '  EXTRA_LDFLAGS="-LIBPATH:$THIRD_LIBDIR molan_av3a.lib"\n',
     )
     patch_once(
         lav_dir / "build_ffmpeg_msvc.sh",
         "--enable-decoder=av3a",
         "    --enable-zlib                   \\\n",
-        "    --disable-zlib                  \\\n"
+        "    --enable-zlib                   \\\n"
         "    --enable-decoder=av3a           \\\n",
     )
 
