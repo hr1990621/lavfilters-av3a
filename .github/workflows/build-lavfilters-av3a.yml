@@ -79,8 +79,11 @@ jobs:
 
       - name: Apply AV3A patches to FFmpeg and LAVFilters
         run: |
+          $ErrorActionPreference = 'Stop'
           python scripts/patch_ffmpeg.py build/LAVFilters/ffmpeg ffmpeg-av3a/libavcodec/libmolan_av3a.c
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/patch_lavfilters.py build/LAVFilters
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build FFmpeg (x64 Release, MSVC via MSYS2)
         shell: msys2 {0}

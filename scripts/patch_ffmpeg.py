@@ -38,12 +38,12 @@ def main() -> int:
     shutil.copy2(wrapper_src, dst)
     print(f"[ok]   copied {dst}")
 
-    # 2. libavcodec/codec_id.h — add AV_CODEC_ID_AV3A after AV_CODEC_ID_LC3
+    # 2. libavcodec/codec_id.h — add AV_CODEC_ID_AV3A at the end of audio codecs
     patch_once(
         ffmpeg_dir / "libavcodec" / "codec_id.h",
         "AV_CODEC_ID_AV3A,",
-        "    AV_CODEC_ID_LC3,\n\n    /* subtitle codecs */",
-        "    AV_CODEC_ID_LC3,\n    AV_CODEC_ID_AV3A,\n\n    /* subtitle codecs */",
+        "\n\n    /* subtitle codecs */",
+        "\n    AV_CODEC_ID_AV3A,\n\n    /* subtitle codecs */",
     )
 
     # 3. libavcodec/codec_desc.c — add descriptor for av3a
