@@ -38,7 +38,9 @@ def main() -> int:
         "DEFINE_GUID(MEDIASUBTYPE_OPUS_OLD, WAVE_FORMAT_OPUS_OLD, 0x000, 0x0010, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71);\n"
         "\n"
         "#define WAVE_FORMAT_AV3A mmioFOURCC('A', 'V', '3', 'A')\n"
-        "DEFINE_GUID(MEDIASUBTYPE_AV3A, WAVE_FORMAT_AV3A, 0x000, 0x0010, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71);\n",
+        "DEFINE_GUID(MEDIASUBTYPE_AV3A, WAVE_FORMAT_AV3A, 0x000, 0x0010, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71);\n"
+        "#define WAVE_FORMAT_av3a mmioFOURCC('a', 'v', '3', 'a')\n"
+        "DEFINE_GUID(MEDIASUBTYPE_av3a, WAVE_FORMAT_av3a, 0x000, 0x0010, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71);\n",
     )
 
     # 2. include/LAVAudioSettings.h — add Codec_AV3A before Codec_AudioNB
@@ -56,14 +58,16 @@ def main() -> int:
         "{ &MEDIASUBTYPE_AV3A,         AV_CODEC_ID_AV3A",
         "  { &MEDIASUBTYPE_OPUS_OLD,     AV_CODEC_ID_OPUS     },\n",
         "  { &MEDIASUBTYPE_OPUS_OLD,     AV_CODEC_ID_OPUS     },\n"
-        "  { &MEDIASUBTYPE_AV3A,         AV_CODEC_ID_AV3A     },\n",
+        "  { &MEDIASUBTYPE_AV3A,         AV_CODEC_ID_AV3A     },\n"
+        "  { &MEDIASUBTYPE_av3a,         AV_CODEC_ID_AV3A     },\n",
     )
     patch_once(
         media_cpp,
         "{ &MEDIATYPE_Audio, &MEDIASUBTYPE_AV3A",
         "  { &MEDIATYPE_Audio, &MEDIASUBTYPE_OPUS_OLD     },\n",
         "  { &MEDIATYPE_Audio, &MEDIASUBTYPE_OPUS_OLD     },\n"
-        "  { &MEDIATYPE_Audio, &MEDIASUBTYPE_AV3A         },\n",
+        "  { &MEDIATYPE_Audio, &MEDIASUBTYPE_AV3A         },\n"
+        "  { &MEDIATYPE_Audio, &MEDIASUBTYPE_av3a         },\n",
     )
     patch_once(
         media_cpp,

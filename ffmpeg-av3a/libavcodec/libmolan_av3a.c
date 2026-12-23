@@ -113,6 +113,78 @@ static void molan_av3a_ff_flush(AVCodecContext *avctx)
     ctx->pending_size = 0;
 }
 
+static inline int16_t clamp_s16(int32_t v)
+{
+    if (v > 32767)
+        return 32767;
+    if (v < -32768)
+        return -32768;
+    return (int16_t)v;
+}
+
+/*
+ * DirectShow / Windows WAVEFORMATEXTENSIBLE audio renderers commonly reject
+ * >8-channel PCM with unspecified masks. Fold 5.1.4 (10ch) -> 5.1 (6ch),
+ * 7.1.4 (12ch) -> 7.1 (8ch), and other >8ch layouts -> 7.1 (8ch).
+ */
+static int fold_high_channels_s16(const int16_t *src, int in_ch,
+                                  int16_t *dst, int nb_samples)
+{
+    int i;
+    if (in_ch == 10) {
+        /* 5.1.4: L,R,C,LFE,BL,BR,TFL,TFR,TBL,TBR -> 5.1 (6ch) */
+        for (i = 0; i < nb_samples; i++) {
+            const int16_t *s = src + (size_t)i * 10;
+            int16_t *d = dst + (size_t)i * 6;
+            d[0] = clamp_s16((int32_t)s[0] + ((int32_t)s[6] * 181 >> 8));
+            d[1] = clamp_s16((int32_t)s[1] + ((int32_t)s[7] * 181 >> 8));
+            d[2] = s[2];
+            d[3] = s[3];
+            d[4] = clamp_s16((int32_t)s[4] + ((int32_t)s[8] * 181 >> 8));
+            d[5] = clamp_s16((int32_t)s[5] + ((int32_t)s[9] * 181 >> 8));
+        }
+        return 6;
+    }
+    if (in_ch == 12) {
+        /* 7.1.4: L,R,C,LFE,BL,BR,SL,SR,TFL,TFR,TBL,TBR -> 7.1 (8ch) */
+        for (i = 0; i < nb_samples; i++) {
+            const int16_t *s = src + (size_t)i * 12;
+            int16_t *d = dst + (size_t)i * 8;
+            d[0] = clamp_s16((int32_t)s[0] + ((int32_t)s[8] * 181 >> 8));
+            d[1] = clamp_s16((int32_t)s[1] + ((int32_t)s[9] * 181 >> 8));
+            d[2] = s[2];
+            d[3] = s[3];
+            d[4] = clamp_s16((int32_t)s[4] + ((int32_t)s[10] * 181 >> 8));
+            d[5] = clamp_s16((int32_t)s[5] + ((int32_t)s[11] * 181 >> 8));
+            d[6] = s[6];
+            d[7] = s[7];
+        }
+        return 8;
+    }
+    /* Generic >8ch fallback: fold extra channels into L/R at -6dB, output 7.1 (8ch) */
+    for (i = 0; i < nb_samples; i++) {
+        const int16_t *s = src + (size_t)i * (size_t)in_ch;
+        int16_t *d = dst + (size_t)i * 8;
+        int32_t l = s[0], r = s[1];
+        int c;
+        for (c = 8; c < in_ch; c++) {
+            if ((c & 1) == 0)
+                l += ((int32_t)s[c] >> 1);
+            else
+                r += ((int32_t)s[c] >> 1);
+        }
+        d[0] = clamp_s16(l);
+        d[1] = clamp_s16(r);
+        d[2] = s[2];
+        d[3] = s[3];
+        d[4] = s[4];
+        d[5] = s[5];
+        d[6] = s[6];
+        d[7] = s[7];
+    }
+    return 8;
+}
+
 static int molan_av3a_decode_frame(AVCodecContext *avctx, AVFrame *frame,
                                    int *got_frame_ptr, AVPacket *avpkt)
 {
@@ -163,6 +235,7 @@ static int molan_av3a_decode_frame(AVCodecContext *avctx, AVFrame *frame,
     {
         molan_av3a_frame_info info;
         size_t expected_bytes;
+        int out_channels;
         int ret;
 
         if (molan_av3a_get_frame_info(ctx->dec, &info) != MOLAN_AV3A_OK ||
@@ -178,11 +251,18 @@ static int molan_av3a_decode_frame(AVCodecContext *avctx, AVFrame *frame,
             return AVERROR_INVALIDDATA;
         }
 
+        if (info.channels == 10)
+            out_channels = 6;
+        else if (info.channels > 8)
+            out_channels = 8;
+        else
+            out_channels = info.channels;
+
         if (avctx->sample_rate != info.sample_rate)
             avctx->sample_rate = info.sample_rate;
-        if (avctx->ch_layout.nb_channels != info.channels) {
+        if (avctx->ch_layout.nb_channels != out_channels) {
             av_channel_layout_uninit(&avctx->ch_layout);
-            av_channel_layout_default(&avctx->ch_layout, info.channels);
+            av_channel_layout_default(&avctx->ch_layout, out_channels);
         }
         avctx->sample_fmt = AV_SAMPLE_FMT_S16;
 
@@ -197,11 +277,16 @@ static int molan_av3a_decode_frame(AVCodecContext *avctx, AVFrame *frame,
         if (ret < 0)
             return ret;
 
-        memcpy(frame->data[0], ctx->pcm_buf, expected_bytes);
+        if (info.channels > 8) {
+            fold_high_channels_s16(ctx->pcm_buf, info.channels,
+                                   (int16_t *)frame->data[0], info.frame_samples);
+        } else {
+            memcpy(frame->data[0], ctx->pcm_buf, expected_bytes);
+        }
         *got_frame_ptr = 1;
 
         ctx->last_sample_rate = info.sample_rate;
-        ctx->last_channels    = info.channels;
+        ctx->last_channels    = out_channels;
     }
 
     if (consumed > 0)

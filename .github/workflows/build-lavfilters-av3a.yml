@@ -109,6 +109,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist/LAVFilters-x64-AV3A | Out-Null
           Copy-Item build/LAVFilters/bin_x64/*.ax dist/LAVFilters-x64-AV3A/ -Force
           Copy-Item build/LAVFilters/bin_x64/*.dll dist/LAVFilters-x64-AV3A/ -Force
+          Copy-Item build/LAVFilters/bin_x64/*.manifest dist/LAVFilters-x64-AV3A/ -Force
           Copy-Item register-lav-av3a.bat dist/LAVFilters-x64-AV3A/ -Force
           Get-ChildItem dist/LAVFilters-x64-AV3A | Format-Table Name, Length -AutoSize
 
